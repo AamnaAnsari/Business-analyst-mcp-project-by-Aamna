@@ -303,6 +303,6 @@ The suite checks calculations against known values and verifies the guards:
 This project is licensed under the [MIT License](LICENSE).
 
 ## 100% Tested: Automated pytest suite (17/17 tests) runs on every push via GitHub Actions.
-[[https://github.com/<AamnaAnsari>/business-analyst-mcp/actions/workflows/tests.yml/badge.svg]](https://github.com/<AamnaAnsari>/business-analyst-mcp/actions/workflows/tests.yml)
+[[https://github.com/AamnaAnsari/Business-analyst-mcp-project-by-Aamna/actions/workflows/tests.yml/badge.svg]](https://github.com/AamnaAnsari/Business-analyst-mcp-project-by-Aamna/actions/workflows/tests.yml)
 
 ## DEVELOPED BY AAMNA ANSARI
