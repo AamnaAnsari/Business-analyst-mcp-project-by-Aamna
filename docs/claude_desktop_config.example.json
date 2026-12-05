@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "business-analyst": {
+      "command": "python",
+      "args": ["/ABS/PATH/TO/business-analyst-mcp/server.py"]
+    }
+  }
+}
