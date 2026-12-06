@@ -8,8 +8,10 @@ import sqlite3
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Annotated
 
 import pandas as pd
+from pydantic import Field
 
 try:
     from mcp.server.fastmcp import FastMCP
@@ -557,71 +559,197 @@ def monthly_executive_report(month: str = "2026-11") -> str:
 
 @mcp.tool()
 def list_datasets() -> str:
-    """List available CSV, Excel (.xlsx), and SQLite datasets in data/ along with their columns."""
+    """List all available CSV, Excel (.xlsx), and SQLite datasets in data/ with column names.
+
+    Use this first to discover available filenames and columns. Do not use for row-level
+    values (use preview_dataset) or null/dtype profiling (use describe_data).
+    Returns: A formatted list of dataset filenames, row counts or table names, and columns.
+    """
     return service.list_datasets()
 
 
 @mcp.tool()
-def describe_data(dataset: str = "sales.csv") -> str:
-    """Inspect a CSV, Excel (.xlsx), or SQLite dataset's row count, date range, column types, and null counts."""
+def describe_data(
+    dataset: Annotated[
+        str,
+        Field(description="Filename inside data/ to profile (e.g., 'sales.csv', 'business.db', or 'regional_targets.xlsx')."),
+    ] = "sales.csv",
+) -> str:
+    """Profile a dataset's row count, date range, column data types, and null counts.
+
+    Use this to inspect schema quality and date boundaries before querying. Do not use to
+    read actual row values (use preview_dataset) or compute KPIs (use sales_summary).
+    Returns: Dataset summary with row count, column count, date range, dtypes, and nulls.
+    """
     return service.describe_data(dataset)
 
 
 @mcp.tool()
-def preview_dataset(dataset: str = "sales.csv", n: int = 10) -> str:
-    """Return the first N rows (max 100) of any CSV, Excel (.xlsx), or SQLite dataset in data/."""
+def preview_dataset(
+    dataset: Annotated[
+        str,
+        Field(description="Filename inside data/ to preview (e.g., 'regional_targets.xlsx', 'sales.csv', or 'business.db')."),
+    ] = "sales.csv",
+    n: Annotated[
+        int,
+        Field(description="Number of leading rows to return, clamped between 1 and 100. Defaults to 10."),
+    ] = 10,
+) -> str:
+    """Return the first N raw rows of any CSV, Excel (.xlsx), or SQLite dataset in data/.
+
+    Use this when you need to inspect actual cell values (such as regional targets or sample
+    records). Do not use for aggregations or totals (use sales_summary or run_sql_query).
+    Returns: Formatted table showing up to N rows (max 100) and total row count.
+    """
     return service.preview_dataset(dataset, n)
 
 
 @mcp.tool()
-def sales_summary(start_date: str = "", end_date: str = "") -> str:
-    """Get Gross & Net revenue, Gross & Net profit/margin, orders, units, and AOV for an optional YYYY-MM-DD range."""
+def sales_summary(
+    start_date: Annotated[
+        str,
+        Field(description="Optional inclusive start date in YYYY-MM-DD format (e.g., '2026-11-01'). Leave empty for earliest date."),
+    ] = "",
+    end_date: Annotated[
+        str,
+        Field(description="Optional inclusive end date in YYYY-MM-DD format (e.g., '2026-11-30'). Leave empty for latest date."),
+    ] = "",
+) -> str:
+    """Compute overall business KPIs for an optional date range.
+
+    Use this for company-wide totals: orders, units, Gross Revenue (all orders), Net Revenue
+    (excluding refunds), Gross/Net Profit and Margins, AOV, and refund rate. Do not use for
+    product rankings (use top_products) or regional breakdowns (use compare_regions).
+    Returns: Multi-line KPI summary with explicit Gross vs. Net revenue and margin labels.
+    """
     return service.sales_summary(start_date, end_date)
 
 
 @mcp.tool()
 def top_products(
-    metric: str = "revenue",
-    n: int = 5,
-    start_date: str = "",
-    end_date: str = "",
+    metric: Annotated[
+        str,
+        Field(description="Ranking metric: one of 'revenue' (gross), 'net_revenue' (excl. refunds), 'units', or 'profit'."),
+    ] = "revenue",
+    n: Annotated[
+        int,
+        Field(description="Number of top products to return, clamped between 1 and 100. Defaults to 5."),
+    ] = 5,
+    start_date: Annotated[
+        str,
+        Field(description="Optional inclusive start date in YYYY-MM-DD format. Leave empty for all dates."),
+    ] = "",
+    end_date: Annotated[
+        str,
+        Field(description="Optional inclusive end date in YYYY-MM-DD format. Leave empty for all dates."),
+    ] = "",
 ) -> str:
-    """Rank top N products by 'revenue' (gross), 'net_revenue', 'units', or 'profit'."""
+    """Rank the top N products by revenue, net_revenue, units sold, or gross profit.
+
+    Use this to identify best-performing products. Do not use to rank by refund rate or
+    inspect refund reasons (use refund_analysis).
+    Returns: Ranked list showing Gross Revenue, Net Revenue, Units, Gross Profit, and Orders.
+    """
     return service.top_products(metric, n, start_date, end_date)
 
 
 @mcp.tool()
-def refund_analysis(start_date: str = "", end_date: str = "") -> str:
-    """Analyze refund rate per product and top refund reasons for an optional date range."""
+def refund_analysis(
+    start_date: Annotated[
+        str,
+        Field(description="Optional inclusive start date in YYYY-MM-DD format. Leave empty for all dates."),
+    ] = "",
+    end_date: Annotated[
+        str,
+        Field(description="Optional inclusive end date in YYYY-MM-DD format. Leave empty for all dates."),
+    ] = "",
+) -> str:
+    """Analyze refund rates by product and list the top 5 refund reasons.
+
+    Use this to diagnose product quality issues or high refund spikes. Do not use for
+    revenue/profit rankings (use top_products).
+    Returns: Products sorted descending by refund rate %, plus top 5 refund reasons.
+    """
     return service.refund_analysis(start_date, end_date)
 
 
 @mcp.tool()
-def monthly_trend(metric: str = "revenue") -> str:
-    """Show month-over-month totals and % growth for 'revenue', 'net_revenue', 'orders', 'units', or 'profit'."""
+def monthly_trend(
+    metric: Annotated[
+        str,
+        Field(description="Time-series metric: one of 'revenue' (gross), 'net_revenue' (excl. refunds), 'orders', 'units', or 'profit'."),
+    ] = "revenue",
+) -> str:
+    """Compute month-over-month totals and percentage growth across all available months.
+
+    Use this for company-wide monthly time-series and MoM % growth. Do not use for regional
+    comparisons (use compare_regions).
+    Returns: Chronological monthly series with MoM percentage change.
+    """
     return service.monthly_trend(metric)
 
 
 @mcp.tool()
-def compare_regions(start_date: str = "", end_date: str = "") -> str:
-    """Compare regional Net/Gross revenue, Net margin, AOV, refund rate, and period shift vs. an equal prior window."""
+def compare_regions(
+    start_date: Annotated[
+        str,
+        Field(description="Optional inclusive start date (YYYY-MM-DD). When provided, compares against an equal-length preceding window; when empty, compares H2 vs H1."),
+    ] = "",
+    end_date: Annotated[
+        str,
+        Field(description="Optional inclusive end date (YYYY-MM-DD). Leave empty for full-period H2 vs H1 comparison."),
+    ] = "",
+) -> str:
+    """Compare regional sales, Net Margin, AOV, refund rate, and Net Revenue period shift.
+
+    Use this for side-by-side regional performance and growth/decline trends. Do not use to
+    compare against budget targets (use target_vs_actual).
+    Returns: Regional breakdown with explicit comparison date windows and Net Revenue % shift.
+    """
     return service.compare_regions(start_date, end_date)
 
 
 @mcp.tool()
 def target_vs_actual(
-    region: str = "",
-    start_date: str = "",
-    end_date: str = "",
-    prorate: bool = True,
+    region: Annotated[
+        str,
+        Field(description="Optional region name (e.g., 'Karachi', 'Lahore', 'Islamabad', 'Faisalabad'). Leave empty for all regions."),
+    ] = "",
+    start_date: Annotated[
+        str,
+        Field(description="Optional inclusive start date in YYYY-MM-DD format. Leave empty for earliest date."),
+    ] = "",
+    end_date: Annotated[
+        str,
+        Field(description="Optional inclusive end date in YYYY-MM-DD format. Leave empty for latest date."),
+    ] = "",
+    prorate: Annotated[
+        bool,
+        Field(description="If True, pro-rates annual targets by (period_days / 365). Set False to compare against full annual target."),
+    ] = True,
 ) -> str:
-    """Compare regional Net Revenue & Net Margin against regional_targets.xlsx with variance, attainment %, and pro-rating."""
+    """Compare regional Net Revenue and Net Margin against targets in regional_targets.xlsx.
+
+    Use this to measure target attainment %, dollar variance, and margin vs. target. Do not
+    use for period-over-period growth (use compare_regions).
+    Returns: Per-region manager, Net/Gross Revenue, Target, Variance, Attainment %, and Net Margin.
+    """
     return service.target_vs_actual(region, start_date, end_date, prorate)
 
 
 @mcp.tool()
-def run_sql_query(query: str) -> str:
-    """Run a read-only SQL SELECT query against data/business.db (capped at 100 rows)."""
+def run_sql_query(
+    query: Annotated[
+        str,
+        Field(description="Single read-only SQLite SELECT or WITH query against the 'sales' table in data/business.db. No comments or write statements."),
+    ],
+) -> str:
+    """Execute a read-only SQL SELECT query against data/business.db (capped at 100 rows).
+
+    Use this only for custom ad-hoc slices or multi-column SQL aggregations not covered by
+    the dedicated analytics tools. Enforces ?mode=ro and blocks writes/comments.
+    Returns: Formatted query result table (max 100 rows) or a clear SQL validation error.
+    """
     return service.run_sql_query(query)
 
 
